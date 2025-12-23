@@ -1,0 +1,49 @@
+services:
+  postgres:
+    image: postgres:18
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    container_name: media-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: media
+    ports:
+      - "5434:5432"
+    volumes:
+      - media_pgdata:/var/lib/postgresql
+    networks:
+      - microservices
+
+  media:
+    build: .
+    container_name: media-service
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: development
+      DATABASE_HOST: media-postgres
+      DATABASE_PORT: 5432
+      DATABASE_USER: postgres
+      DATABASE_PASSWORD: postgres
+      DATABASE_NAME: media
+    ports:
+      - "3002:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - microservices
+    volumes:
+      - ./:/usr/src/app
+    command: sh -c './wait-for.sh post-postgres:5432 npm run start:dev'
+
+networks:
+  microservices:
+    external: true
+
+volumes:
+  media_pgdata:
